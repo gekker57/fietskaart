@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fietshellingen proef</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#000}
+#map{position:absolute;inset:0}
+#bar{position:absolute;z-index:1000;top:8px;left:52px;right:8px;max-width:760px;background:rgba(255,255,255,.96);border-radius:12px;
+  box-shadow:0 2px 12px rgba(0,0,0,.25);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font:600 13px system-ui}
+#bar.weg{display:none}
+.knop{border:2px solid #444;background:#fff;color:#111;border-radius:18px;padding:5px 11px;font:600 13px system-ui;cursor:pointer}
+.knop.actief{background:#111;color:#fff}
+.rij{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;width:100%}
+.rij b{min-width:70px}
+input[type=range]{display:none}
+.stap{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.stap button{width:30px;height:30px;border:2px solid #444;border-radius:8px;background:#fff;font:700 18px/1 system-ui;cursor:pointer;padding:0}
+.stap .w{min-width:44px;text-align:center;font:700 14px system-ui}
+#menuk{position:absolute;z-index:1001;top:8px;right:8px;width:38px;height:38px;border-radius:10px;border:2px solid #444;background:#fff;font:700 18px system-ui;cursor:pointer}
+#status{position:absolute;z-index:1000;left:8px;bottom:22px;max-width:calc(100% - 16px);background:rgba(255,255,255,.95);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 1px 6px rgba(0,0,0,.2)}
+#sel{position:absolute;z-index:1000;right:8px;top:56px;width:250px;max-height:60vh;overflow:auto;background:rgba(255,255,255,.96);border-radius:12px;
+  box-shadow:0 2px 12px rgba(0,0,0,.25);padding:8px 10px;font-size:13px;display:none}
+#sel.aan{display:block}
+#sel li{margin:3px 0}
+#sel button.k{border:1px solid #888;background:#fff;border-radius:6px;padding:0 5px;margin-left:2px;cursor:pointer}
+#leg{background:rgba(255,255,255,.92);border-radius:8px;padding:5px 7px;font:600 12px system-ui;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+#leg i{display:inline-block;width:16px;height:10px;margin-right:4px;border:1px solid #000;vertical-align:middle}
+.pop b{font-size:15px}
+.pop a.sv,.pop button.sv{display:inline-block;margin-top:4px;padding:4px 10px;border:2px solid #444;border-radius:14px;color:#111;background:#fff;text-decoration:none;font:600 13px system-ui;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="bar">
+  <div class="rij"><b>Fietshellingen (proef)</b>
+    <button class="knop" id="autok">🔄 Wegen automatisch</button>
+    <button class="knop" id="zelf">🌐 Zelf via overpass-turbo</button>
+    <button class="knop" id="laad">📂 Bestand laden</button>
+    <input type="file" id="bestand" accept=".geojson,.json" style="display:none">
+    <button class="knop" id="nu">↻ Bereken</button>
+    <button class="knop" id="selk">📍 Mijn punten <span id="nsel">0</span></button>
+  </div>
+  <div class="rij"><b>Ondergrond</b>
+    <label><input type="radio" name="og" value="topo" checked> Topo</label>
+    <label><input type="radio" name="og" value="grijs"> Lichtgrijs</label>
+    <label><input type="radio" name="og" value="straat"> Straten</label>
+    <span class="stap">reliëf <input type="range" id="rsterk" min="0" max="100" value="40" data-st="0,10,20,30,40,50,60,70,80,90,100"><span class="w" id="rsterkw"></span></span>
+    <span class="stap">overdrijving <input type="range" id="rover" min="1" max="5" step="0.5" value="3" data-st="1,1.5,2,2.5,3,3.5,4,4.5,5"><span class="w" id="roverw"></span></span>
+  </div>
+  <div class="rij"><b>Wegen</b>
+    <label><input type="checkbox" id="cF" checked> fietspad</label>
+    <label><input type="checkbox" id="cT" checked> fiets toegestaan</label>
+    <label><input type="checkbox" id="cW"> wandelpad</label>
+    <span>|</span>
+    <label><input type="checkbox" id="sV" checked> verhard</label>
+    <label><input type="checkbox" id="sO" checked> onverhard</label>
+    <label><input type="checkbox" id="sU" checked> onbekend</label>
+  </div>
+  <div class="rij"><b>Hellingen</b>
+    <span class="stap">minimale klim <input type="range" id="minklim" min="2" max="50" value="10" data-st="2,3,4,5,6,8,10,12,15,20,25,30,40,50"><span class="w" id="minklimw"></span></span>
+    <span class="stap">steilheid vanaf <input type="range" id="minstijl" min="4" max="12" value="6" data-st="4,5,6,7,8,9,10,11,12"><span class="w" id="minstijlw"></span></span>
+  </div>
+</div>
+<button id="menuk" title="Menu verbergen/tonen">☰</button>
+<div id="sel"><b>Mijn punten</b> (volgorde = route)<ol id="sellijst"></ol>
+  <button class="knop" id="gpx">💾 GPX opslaan</button> <button class="knop" id="wis">✕ Wissen</button></div>
+<div id="status">Laden…</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const st=document.getElementById('status'),say=t=>{st.textContent=t;};
+const $=id=>document.getElementById(id);
+let S={};try{S=JSON.parse(localStorage.getItem('fh1')||'{}');}catch(e){}
+const bewaar=x=>{Object.assign(S,x);try{localStorage.setItem('fh1',JSON.stringify(S));}catch(e){}};
+const map=L.map('map',{preferCanvas:true}).setView(S.c||[51.958,5.585],S.z||14);   // start: Grebbeberg
+map.on('moveend',()=>bewaar({c:[map.getCenter().lat,map.getCenter().lng],z:map.getZoom()}));
+L.control.scale({position:'bottomright',imperial:false}).addTo(map);
+$('menuk').onclick=()=>$('bar').classList.toggle('weg');
+
+// ondergronden (Esri, getest 8-12-2026: Topo tot z18+, Lichtgrijs tot z16)
+const E='https://server.arcgisonline.com/ArcGIS/rest/services/',att='kaart © Esri · hoogte © AHN/PDOK (CC0) · wegen © OpenStreetMap';
+const OG={topo:L.tileLayer(E+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:att}),
+  grijs:L.layerGroup([L.tileLayer(E+'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:16,attribution:att}),
+                      L.tileLayer(E+'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:16,pane:'overlayPane'})]),
+  straat:L.tileLayer(E+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:att})};
+let og=S.og||'topo';OG[og].addTo(map);document.querySelector(`input[name=og][value=${og}]`).checked=true;
+document.querySelectorAll('input[name=og]').forEach(r=>r.onchange=()=>{map.removeLayer(OG[og]);og=r.value;OG[og].addTo(map);bewaar({og});});
+
+// panes: reliëf onder de wegen, wegen onder de bolletjes
+map.createPane('relief').style.zIndex=350;map.getPane('relief').style.pointerEvents='none';
+map.createPane('wegen').style.zIndex=420;
+const wegR=L.canvas({pane:'wegen',padding:.3});
+
+// hellingklassen trackreport (2%-stappen)
+const KL=[[0,.02,null,'0-2%'],[.02,.04,'#ffff00','2-4%'],[.04,.06,'#33ff33','4-6%'],[.06,.08,'#00ddff','6-8%'],[.08,.10,'#ff8c00','8-10%'],
+  [.10,.12,'#ff0000','10-12%'],[.12,.14,'#ee00ee','12-14%'],[.14,.16,'#008800','14-16%'],[.16,.18,'#0000ff','16-18%'],[.18,Infinity,'#000000','18%+']];
+const klas=g=>KL.findIndex(k=>Math.abs(g)>=k[0]&&Math.abs(g)<k[1]);
+const leg=L.control({position:'bottomright'});leg.onAdd=()=>{const d=L.DomUtil.create('div');d.id='leg';
+  d.innerHTML='<b>Helling weg</b>'+KL.slice(1).map(k=>`<div><i style="background:${k[2]}"></i>${k[3]}</div>`).join('')+
+  '<div style="margin-top:3px">━ fietspad<br>┅ fiets toegestaan<br>┈ wandelpad<br>○ top van een helling</div>';return d;};leg.addTo(map);
+
+// − / + knoppen in plaats van schuifjes (Ger, 8-12-2026: schuifjes werken niet makkelijk)
+document.querySelectorAll('.stap input[type=range]').forEach(inp=>{const st=inp.dataset.st.split(',').map(Number),w=inp.nextElementSibling;
+  const knop=(t,r)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{const v=+inp.value;
+    let i=st.findIndex(x=>x>=v-1e-9);if(i<0)i=st.length;const n=st[i]===v?st[Math.max(0,Math.min(st.length-1,i+r))]:st[Math.max(0,Math.min(st.length-1,r>0?i:i-1))];
+    if(n===v)return;inp.value=n;inp.dispatchEvent(new Event('input'));inp.dispatchEvent(new Event('change'));};return b;};
+  inp.parentNode.insertBefore(knop('−',-1),w);w.after(knop('+',1));});
+// instellingen
+const sl=(id,w,f)=>{const e=$(id);if(S[id]!=null)e.value=S[id];const u=()=>{if(w)$(w).textContent=f(e.value);};u();e.addEventListener('input',()=>{u();bewaar({[id]:+e.value});});return e;};
+const rsterk=sl('rsterk','rsterkw',v=>v+'%'),rover=sl('rover','roverw',v=>v+'×'),minklim=sl('minklim','minklimw',v=>v+' m'),minstijl=sl('minstijl','minstijlw',v=>v+'%');
+['cF','cT','cW','sV','sO','sU'].forEach(id=>{if(S[id]!=null)$(id).checked=S[id];$(id).onchange=()=>{bewaar({[id]:$(id).checked});analyse();};});
+rsterk.addEventListener('input',tekenRelief);rover.addEventListener('input',()=>{schaduw();tekenRelief();});
+minklim.addEventListener('change',analyse);minstijl.addEventListener('change',analyse);
+
+// ===== wegen inlezen (GeoJSON-export van overpass-turbo) =====
+let WEG=[];   // {pts:[[lat,lon]],cat:'F'|'T'|'W',opp:'V'|'O'|'U',naam,hw,bbox}
+const VERH=/^(asphalt|paved|concrete|concrete:.*|paving_stones|sett|cobblestone|unhewn_cobblestone|metal|wood|chipseal)$/;
+function soort(t){const hw=t.highway,b=t.bicycle;
+  if(b==='no'||b==='dismount')return 'W';
+  if(hw==='cycleway'||b==='designated')return 'F';
+  if(b==='yes'||b==='permissive')return 'T';
+  if(['residential','unclassified','living_street','tertiary','service','track'].includes(hw))return 'T';
+  return 'W';}   // footway, path, pedestrian, bridleway zonder fietsrecht
+function leesWegen(gj){const uit=[];
+  for(const f of gj.features||[]){const g=f.geometry,t=f.properties||{};if(!g||!t.highway)continue;
+    const lijnen=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+    for(const c of lijnen){if(c.length<2)continue;const pts=c.map(p=>[p[1],p[0]]);
+      uit.push({pts,cat:soort(t),opp:t.surface?(VERH.test(t.surface)?'V':'O'):'U',naam:t.name||t.ref||'',hw:t.highway,surf:t.surface||'',
+        bbox:L.latLngBounds(pts)});}}
+  return uit;}
+$('laad').onclick=()=>$('bestand').click();
+// ===== wegen automatisch ophalen via Overpass, per vak van ca. 4 x 4 km, met reserve-servers (getest 8-12-2026: overpass-api.de vol, maps.mail.ru werkte) =====
+const SERVERS=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const HW='^(cycleway|path|footway|track|bridleway|residential|unclassified|living_street|tertiary|service|pedestrian)$';
+const VAK_LA=.04,VAK_LO=.06,VAKKEN=new Map(),WEGID=new Set();let autoAan=S.autoAan!==false,bezigAuto=false;
+const vakSleutel=(i,j)=>i+'_'+j;
+function vakkenInBeeld(){const b=map.getBounds(),uit=[];
+  for(let i=Math.floor(b.getSouth()/VAK_LA);i<=Math.floor(b.getNorth()/VAK_LA);i++)for(let j=Math.floor(b.getWest()/VAK_LO);j<=Math.floor(b.getEast()/VAK_LO);j++)uit.push([i,j]);return uit;}
+async function haalVak(i,j){const s=i*VAK_LA,w=j*VAK_LO,n=s+VAK_LA,e=w+VAK_LO;
+  const q=`[out:json][timeout:90][bbox:${s.toFixed(3)},${w.toFixed(3)},${n.toFixed(3)},${e.toFixed(3)}];way["highway"~"${HW}"];out geom tags;`;
+  for(const sv of SERVERS){try{const r=await fetch(sv,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+    const tx=await r.text();if(r.ok&&tx.trim()[0]==='{')return JSON.parse(tx).elements;}catch(e){}}
+  return null;}
+async function autoWegen(){if(!autoAan||bezigAuto||map.getZoom()<13)return;const open=vakkenInBeeld().filter(([i,j])=>!VAKKEN.has(vakSleutel(i,j)));if(!open.length)return;
+  if(open.length>12){say('Zoom verder in om de wegen automatisch op te halen (te groot gebied).');return;}
+  bezigAuto=true;let nieuw=0,mis=0;
+  for(let k=0;k<open.length;k++){const[i,j]=open[k];say(`Wegen ophalen: vak ${k+1} van ${open.length}…`);const el=await haalVak(i,j);
+    if(!el){mis++;continue;}VAKKEN.set(vakSleutel(i,j),true);
+    for(const w of el){if(w.type!=='way'||!w.geometry||WEGID.has(w.id))continue;WEGID.add(w.id);const t=w.tags||{},pts=w.geometry.map(p=>[p.lat,p.lon]);if(pts.length<2)continue;
+      WEG.push({pts,cat:soort(t),opp:t.surface?(VERH.test(t.surface)?'V':'O'):'U',naam:t.name||t.ref||'',hw:t.highway,surf:t.surface||'',bbox:L.latLngBounds(pts)});nieuw++;}}
+  bezigAuto=false;
+  if(mis)say(`${mis} vak(ken) konden niet worden opgehaald (Overpass-servers druk). Probeer ↻ later, of 🌐 Zelf via overpass-turbo.`);
+  if(nieuw)analyse();}
+$('autok').classList.toggle('actief',autoAan);
+$('autok').onclick=()=>{autoAan=!autoAan;bewaar({autoAan});$('autok').classList.toggle('actief',autoAan);if(autoAan)autoWegen();else say('Automatisch ophalen uit. Gebruik 🌐 Zelf of 📂 Bestand.');};
+map.on('moveend',()=>setTimeout(autoWegen,800));
+// zelf doen: overpass-turbo openen met de vraag voor precies dit kaartbeeld al ingevuld en gestart
+$('zelf').onclick=()=>{const b=map.getBounds();
+  const q=`[out:json][timeout:180][bbox:${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}];\nway["highway"~"${HW}"];\nout geom tags;`;
+  window.open('https://overpass-turbo.eu/?Q='+encodeURIComponent(q)+'&R','_blank');
+  say('overpass-turbo is geopend en haalt de wegen van dit kaartbeeld op. Daarna: Exporteren → GeoJSON (download), en hier 📂 Bestand laden.');};
+$('bestand').onchange=async e=>{const f=e.target.files[0];if(!f)return;say('Wegen inlezen…');
+  try{WEG=WEG.concat(leesWegen(JSON.parse(await f.text())));}catch(err){say('Dit bestand kon ik niet lezen als GeoJSON.');return;}
+  WEG.forEach(w=>WEGID.add('f'+w.pts[0]+w.pts.length));const n={F:0,T:0,W:0};WEG.forEach(w=>n[w.cat]++);
+  say(`${WEG.length} wegstukken ingelezen: ${n.F} fietspad, ${n.T} fiets toegestaan, ${n.W} wandelpad. Rekenen…`);
+  const b=L.latLngBounds([]);WEG.forEach(w=>b.extend(w.bbox));if(b.isValid()&&!b.contains(map.getCenter()))map.fitBounds(b);
+  bereken();};
+
+// ===== AHN ophalen (PDOK WCS, CC0; eigen TIFF-lezer, getest 7-12-2026) =====
+async function leesAHN(u){const b=await (await fetch(u)).arrayBuffer();const v=new DataView(b);if(v.getUint16(0)!==0x4949)throw new Error('geen TIFF');
+ const g16=o=>v.getUint16(o,true),g32=o=>v.getUint32(o,true);const ifd=g32(4),n=g16(ifd),T={};
+ for(let i=0;i<n;i++){const o=ifd+2+i*12;T[g16(o)]={typ:g16(o+2),cnt:g32(o+4),o:o+8};}
+ const val=t=>t.typ===3&&t.cnt===1?g16(t.o):g32(t.o);const arr=t=>{const p=t.cnt>1?g32(t.o):t.o;return Array.from({length:t.cnt},(_,i)=>t.typ===3?g16(p+2*i):g32(p+4*i));};
+ const W=val(T[256]),H=val(T[257]),rps=val(T[278]),offs=arr(T[273]),lens=arr(T[279]),comp=val(T[259]),pred=T[317]?val(T[317]):1;
+ const out=new Float32Array(W*H);const f=new DataView(new ArrayBuffer(4));
+ for(let q=0;q<offs.length;q++){let raw=new Uint8Array(b,offs[q],lens[q]);
+  if(comp===8)raw=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const rows=Math.min(rps,H-q*rps);
+  for(let r=0;r<rows;r++){const row=raw.slice(r*W*4,(r+1)*W*4);
+   if(pred===3){for(let i=1;i<row.length;i++)row[i]=(row[i]+row[i-1])&255;for(let x=0;x<W;x++){for(let k=0;k<4;k++)f.setUint8(k,row[k*W+x]);out[(q*rps+r)*W+x]=f.getFloat32(0,false);}}
+   else{const dv=new DataView(row.buffer);for(let x=0;x<W;x++)out[(q*rps+r)*W+x]=dv.getFloat32(x*4,true);}}}
+ return {W,H,d:out};}
+const R=20037508.34,mx=l=>l*R/180,my=b=>Math.log(Math.tan((90+b)*Math.PI/360))*R/Math.PI,ll=(x,y)=>[Math.atan(Math.sinh(y*Math.PI/R))*180/Math.PI,x*180/R];
+let G=null,nr=0;   // hoogteraster: {W,H,h,x0,x1,y0,y1,px}
+async function bereken(){
+  if(map.getZoom()<13){say('Zoom verder in (vanaf zoomniveau 13) om de hellingen te berekenen.'+(WEG.length?'':' Laad eerst de wegen (📂).'));return;}
+  const mijn=++nr,bd=map.getBounds().pad(.15),coslat=Math.cos(map.getCenter().lat*Math.PI/180);
+  const x0=mx(bd.getWest()),x1=mx(bd.getEast()),y0=my(bd.getSouth()),y1=my(bd.getNorth());
+  const breed=(x1-x0)*coslat,hoog=(y1-y0)*coslat,cel=Math.max(5,breed/1800,hoog/1800);   // rasterpunt op de grond: minstens 5 m
+  const W=Math.round(breed/cel),H=Math.round(hoog/cel),crs=encodeURIComponent('http://www.opengis.net/def/crs/EPSG/0/3857');
+  const u='https://service.pdok.nl/rws/ahn/wcs/v1_0?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=dtm_05m&FORMAT=image/tiff'+
+    `&SUBSET=x(${x0.toFixed(0)},${x1.toFixed(0)})&SUBSET=y(${y0.toFixed(0)},${y1.toFixed(0)})&SUBSETTINGCRS=${crs}&OUTPUTCRS=${crs}&SCALESIZE=x(${W}),y(${H})`;
+  say('Hoogtes ophalen (AHN)…');
+  let g;try{g=await leesAHN(u);}catch(e){if(mijn===nr)say('Hoogtes ophalen lukte niet (buiten Nederland of geen verbinding?).');return;}
+  if(mijn!==nr)return;
+  const n=g.W*g.H,h=new Float32Array(n);for(let i=0;i<n;i++){const v=g.d[i];h[i]=v<1e30&&!isNaN(v)?v:NaN;}
+  for(let ronde=0;ronde<6;ronde++){let gat=0;for(let y=0;y<g.H;y++)for(let x=0;x<g.W;x++){const i=y*g.W+x;if(!isNaN(h[i]))continue;gat++;let s=0,c=0;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=g.W||yy>=g.H)continue;const v=h[yy*g.W+xx];if(!isNaN(v)){s+=v;c++;}}if(c)h[i]=s/c;}if(!gat)break;}
+  G={W:g.W,H:g.H,h,x0,x1,y0,y1,px:(x1-x0)/g.W*coslat,py:(y1-y0)/g.H*coslat};
+  schaduw();tekenRelief();analyse();}
+let tm=null;map.on('moveend',()=>{clearTimeout(tm);tm=setTimeout(()=>{if(!G||!map.getBounds().intersects(L.latLngBounds([ll(G.x0,G.y0),ll(G.x1,G.y1)]))||
+  !L.latLngBounds([ll(G.x0,G.y0),ll(G.x1,G.y1)]).contains(map.getBounds())||map.getZoom()>=13&&G.px>Math.max(5,(mx(map.getBounds().getEast())-mx(map.getBounds().getWest()))*Math.cos(map.getCenter().lat*Math.PI/180)/1800)*1.8)bereken();},700);});
+$('nu').onclick=bereken;
+// hoogte op een punt (bilineair)
+function hoogte(lat,lon){const{W,H,h,x0,x1,y0,y1}=G;const fx=(mx(lon)-x0)/(x1-x0)*W-.5,fy=(y1-my(lat))/(y1-y0)*H-.5;
+  if(fx<0||fy<0||fx>W-1||fy>H-1)return NaN;const x=Math.floor(fx),y=Math.floor(fy),a=fx-x,b=fy-y,i=y*W+x,x2=Math.min(x+1,W-1)-x,y2=(Math.min(y+1,H-1)-y)*W;
+  return h[i]*(1-a)*(1-b)+h[i+x2]*a*(1-b)+h[i+y2]*(1-a)*b+h[i+x2+y2]*a*b;}
+
+// ===== zacht schaduwreliëf, licht uit vier richtingen, alleen schaduw =====
+let SCH=null,relLaag=null;
+function schaduw(){if(!G)return;const{W,H,h,px,py}=G,ov=+rover.value,s=new Float32Array(W*H),alt=45*Math.PI/180;
+  const az=[225,270,315,360].map(a=>a*Math.PI/180),wg=[.25,.25,.3,.2];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,l=x>0?i-1:i,r=x<W-1?i+1:i,u=y>0?i-W:i,d=y<H-1?i+W:i;
+    const dzdx=(h[r]-h[l])/(px*(r-l||1))*ov,dzdy=(h[u]-h[d])/(py*((d-u)/W||1))*ov,sl=Math.atan(Math.hypot(dzdx,dzdy)),asp=Math.atan2(dzdy,-dzdx);
+    let v=0;az.forEach((a,k)=>{v+=wg[k]*Math.max(0,Math.cos(alt)*Math.cos(sl)+Math.sin(alt)*Math.sin(sl)*Math.cos(a-asp));});
+    s[i]=Math.max(0,Math.min(1,(Math.cos(alt)-v)/Math.cos(alt)));}   // 0 = vlak, 1 = diepe schaduw
+  SCH=s;}
+function tekenRelief(){if(!G||!SCH)return;const{W,H,x0,x1,y0,y1}=G,a=+rsterk.value/100;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const ctx=c.getContext('2d'),img=ctx.createImageData(W,H),D=img.data;
+  for(let i=0;i<W*H;i++){D[i*4]=30;D[i*4+1]=30;D[i*4+2]=40;D[i*4+3]=Math.round(255*Math.min(1,SCH[i]*a*1.6));}
+  ctx.putImageData(img,0,0);if(relLaag)map.removeLayer(relLaag);
+  relLaag=L.imageOverlay(c.toDataURL(),[ll(x0,y0),ll(x1,y1)],{pane:'relief',interactive:false}).addTo(map);}
+
+// ===== analyse: wegen aan elkaar knopen, hoogte per 10 m, hellingen en toppen =====
+const wegLaag=L.layerGroup().addTo(map),topLaag=L.layerGroup().addTo(map);let TOP=[];
+const STAP=10;
+function ketens(lijst){   // knoop wegstukken aan elkaar waar precies twee stukken samenkomen (OSM knipt wegen bij elke kruising/wijziging)
+  const k=p=>p[0].toFixed(6)+','+p[1].toFixed(6),eind=new Map();
+  lijst.forEach((w,i)=>{for(const p of[w.pts[0],w.pts.at(-1)]){const s=k(p);if(!eind.has(s))eind.set(s,[]);eind.get(s).push(i);}});
+  const gebruikt=new Set(),uit=[];
+  for(let i=0;i<lijst.length;i++){if(gebruikt.has(i))continue;gebruikt.add(i);let pts=[...lijst[i].pts],leden=[lijst[i]];
+    for(const kant of['eind','begin']){let doorgaan=true;while(doorgaan){doorgaan=false;const p=kant==='eind'?pts.at(-1):pts[0],bij=eind.get(k(p))||[];
+      if(bij.length!==2)break;const j=bij.find(x=>!gebruikt.has(x));if(j==null)break;gebruikt.add(j);let q=[...lijst[j].pts];
+      if(kant==='eind'){if(k(q[0])!==k(p))q.reverse();pts=pts.concat(q.slice(1));}else{if(k(q.at(-1))!==k(p))q.reverse();pts=q.slice(0,-1).concat(pts);}
+      leden.push(lijst[j]);doorgaan=true;}}
+    uit.push({pts,leden});}
+  return uit;}
+function bemonster(pts){const uit=[];let d=0,volg=0;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],s=L.latLng(a).distanceTo(b);
+    while(s>0&&volg<=d+s){const f=(volg-d)/s;uit.push({lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,d:volg});volg+=STAP;}d+=s;}
+  const z=pts.at(-1);if(!uit.length||d-uit.at(-1).d>1)uit.push({lat:z[0],lon:z[1],d});return uit;}
+function analyse(){wegLaag.clearLayers();topLaag.clearLayers();TOP=[];
+  if(!WEG.length){say(autoAan?'Wegen worden opgehaald zodra je op zoom 13 of verder bent…':'Nog geen wegen: zet 🔄 aan, of gebruik 🌐 Zelf / 📂 Bestand.');return;}
+  if(!G){bereken();return;}
+  const vak=L.latLngBounds([ll(G.x0,G.y0),ll(G.x1,G.y1)]),aan={F:$('cF').checked,T:$('cT').checked,W:$('cW').checked},opp={V:$('sV').checked,O:$('sO').checked,U:$('sU').checked};
+  const zicht=WEG.filter(w=>aan[w.cat]&&opp[w.opp]&&vak.intersects(w.bbox));
+  const stijl={F:{color:'#1e3a8a',weight:3.5,opacity:.9},T:{color:'#1e3a8a',weight:2.5,opacity:.8,dashArray:'7 5'},W:{color:'#7a4a1e',weight:2,opacity:.8,dashArray:'2 5'}};
+  for(const w of zicht)L.polyline(w.pts,{...stijl[w.cat],renderer:wegR,interactive:false}).addTo(wegLaag);
+  const drempel=+minstijl.value/100,minK=+minklim.value;let nHel=0;
+  for(const ket of ketens(zicht)){const rs=bemonster(ket.pts);if(rs.length<3)continue;
+    for(const p of rs)p.h=hoogte(p.lat,p.lon);if(rs.some(p=>isNaN(p.h)))continue;
+    const sm=rs.map((p,i)=>{const a=rs.slice(Math.max(0,i-1),i+2);return a.reduce((s,q)=>s+q.h,0)/a.length;});   // licht afvlakken (30 m)
+    const g=sm.map((v,i)=>i?(v-sm[i-1])/Math.max(1,rs[i].d-rs[i-1].d):0);
+    // helling kleuren per stukje (alleen vanaf 2%)
+    let st=1;for(let i=2;i<=rs.length;i++){const k1=klas(g[st]),k2=i<rs.length?klas(g[i]):-9;
+      if(k2!==k1){if(k1>0)L.polyline(rs.slice(st-1,i).map(p=>[p.lat,p.lon]),{color:KL[k1][2],weight:6,opacity:.95,renderer:wegR,interactive:false}).addTo(wegLaag);st=i;}}
+    // hellingen: aaneengesloten stukken >= drempel in één richting, samengevoegd als er minder dan 40 m vlak tussen zit
+    for(const teken of[1,-1]){let i=1;
+      while(i<rs.length){if(teken*g[i]<drempel){i++;continue;}let b=i-1,e=i;
+        while(e+1<rs.length){let j=e+1;while(j<rs.length&&teken*g[j]<drempel&&rs[j].d-rs[e].d<40)j++;if(j<rs.length&&teken*g[j]>=drempel)e=j;else break;}
+        const lengte=rs[e].d-rs[b].d,klim=teken*(sm[e]-sm[b]);
+        if(lengte>=20&&klim>=minK){let mxg=0;for(let k=b+1;k<=e;k++)mxg=Math.max(mxg,teken*g[k]);
+          const top=teken>0?e:b,voet=teken>0?b:e,p=rs[top];
+          TOP.push({lat:p.lat,lon:p.lon,h:sm[top],klim,lengte,gem:klim/lengte,max:mxg,naam:ket.leden.map(l=>l.naam).find(Boolean)||'',
+            cat:ket.leden[0].cat,surf:ket.leden.map(l=>l.surf).find(Boolean)||'onbekend',van:[rs[voet].lat,rs[voet].lon]});nHel++;}
+        i=e+1;}}}
+  // toppen dicht bij elkaar (binnen 40 m) samenvoegen: de grootste klim blijft
+  TOP.sort((a,b)=>b.klim-a.klim);const sam=[];for(const t of TOP)if(!sam.some(s=>L.latLng(s.lat,s.lon).distanceTo([t.lat,t.lon])<40))sam.push(t);TOP=sam;
+  for(const t of TOP)tekenTop(t);
+  say(`${zicht.length} wegstukken in beeld, ${TOP.length} hellingtoppen (klim ≥ ${minK} m, steilheid ≥ ${minstijl.value}%). Raster ${Math.round(G.px)} m. Tik op een bolletje.`);
+  tekenSel();}
+const sleutel=t=>t.lat.toFixed(5)+','+t.lon.toFixed(5);
+function tekenTop(t){const i=SEL.findIndex(s=>s.k===sleutel(t)),gek=i>=0;
+  const m=L.marker([t.lat,t.lon],{icon:L.divIcon({className:'',iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-10],
+    html:gek?`<div style="width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #d00;font:700 11px/20px system-ui;text-align:center;box-sizing:border-box">${i+1}</div>`
+            :'<div style="width:14px;height:14px;margin:3px;border-radius:50%;background:#fff;border:2px solid #000;box-sizing:border-box"></div>'}),zIndexOffset:gek?800:500});
+  const kl=KL[klas(t.max)];
+  m.bindPopup(()=>`<div class="pop"><b>Top ${t.h.toFixed(1).replace('.',',')} m</b>${t.naam?' · '+t.naam:''}<br>
+    klim ${Math.round(t.klim)} m over ${Math.round(t.lengte)} m, gemiddeld ${(t.gem*100).toFixed(1).replace('.',',')}%<br>
+    steilst <b style="background:${kl[2]||'#ccc'};color:${t.max>=.14?'#fff':'#000'};padding:0 4px">${(t.max*100).toFixed(1).replace('.',',')}%</b> · ${{F:'fietspad',T:'fiets toegestaan',W:'wandelpad'}[t.cat]} · ondergrond ${t.surf}<br>
+    <button class="sv selk" data-k="${sleutel(t)}">${SEL.some(s=>s.k===sleutel(t))?'✕ Uit mijn punten':'＋ Mijn punten'}</button>
+    <a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${t.lat.toFixed(6)},${t.lon.toFixed(6)}" target="_blank" rel="noopener">👁 Street View</a></div>`);
+  m.on('popupopen',e=>{const b=e.popup.getElement().querySelector('.selk');if(b)b.onclick=()=>{kies(t);map.closePopup();};});
+  m.addTo(topLaag);}
+
+// ===== mijn punten: selectie, volgorde, GPX (waypoints + route) =====
+let SEL=[];try{SEL=JSON.parse(localStorage.getItem('fh1sel')||'[]');}catch(e){}
+const bewaarSel=()=>{try{localStorage.setItem('fh1sel',JSON.stringify(SEL));}catch(e){}};
+function kies(t){const k=sleutel(t),i=SEL.findIndex(s=>s.k===k);
+  if(i>=0)SEL.splice(i,1);else SEL.push({k,lat:t.lat,lon:t.lon,h:t.h,klim:t.klim,max:t.max,gem:t.gem,lengte:t.lengte,naam:t.naam});
+  bewaarSel();topLaag.clearLayers();TOP.forEach(tekenTop);tekenSel();$('sel').classList.add('aan');}
+function tekenSel(){$('nsel').textContent=SEL.length;
+  $('sellijst').innerHTML=SEL.map((s,i)=>`<li>${Math.round(s.h)} m, klim ${Math.round(s.klim)} m, max ${Math.round(s.max*100)}%${s.naam?' · '+s.naam:''}
+    <button class="k" data-a="op" data-i="${i}">▲</button><button class="k" data-a="neer" data-i="${i}">▼</button><button class="k" data-a="weg" data-i="${i}">✕</button></li>`).join('')||'<li>Nog geen punten: tik op een bolletje en kies "＋ Mijn punten".</li>';}
+$('sellijst').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(b.dataset.a==='weg')SEL.splice(i,1);else{const j=b.dataset.a==='op'?i-1:i+1;if(j<0||j>=SEL.length)return;[SEL[i],SEL[j]]=[SEL[j],SEL[i]];}
+  bewaarSel();topLaag.clearLayers();TOP.forEach(tekenTop);tekenSel();};
+$('selk').onclick=()=>$('sel').classList.toggle('aan');
+$('wis').onclick=()=>{if(!SEL.length)return;SEL=[];bewaarSel();topLaag.clearLayers();TOP.forEach(tekenTop);tekenSel();};
+const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('gpx').onclick=()=>{if(!SEL.length){say('Nog geen punten gekozen.');return;}
+  const d=new Date(),dat=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const pt=(s,i,tag)=>`<${tag} lat="${s.lat.toFixed(6)}" lon="${s.lon.toFixed(6)}"><ele>${s.h.toFixed(1)}</ele><name>K${String(i+1).padStart(2,'0')} ${Math.round(s.h)}m</name>`+
+    `<desc>${xe(`Top helling: klim ${Math.round(s.klim)} m over ${Math.round(s.lengte)} m, gem. ${(s.gem*100).toFixed(1)}%, max ${(s.max*100).toFixed(1)}%${s.naam?', '+s.naam:''}`)}</desc><sym>Summit</sym></${tag}>`;
+  const x=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Fietshellingen proef" xmlns="http://www.topografix.com/GPX/1/1">\n`+
+    SEL.map((s,i)=>pt(s,i,'wpt')).join('\n')+`\n<rte><name>Hellingen ${dat}</name>\n`+SEL.map((s,i)=>pt(s,i,'rtept')).join('\n')+`\n</rte>\n</gpx>\n`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=`Fietshellingen punten #${dat}.gpx`;a.click();
+  say(`GPX opgeslagen in je downloadmap: ${SEL.length} waypoints en een route in jouw volgorde.`);};
+tekenSel();
+say('Zoom in tot zoom 13 of verder: de wegen worden automatisch opgehaald (🔄), het reliëf en de hellingen volgen vanzelf.');
+bereken();autoWegen();
+}
+</script>
+</body>
+</html>
