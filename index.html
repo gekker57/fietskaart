@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fietshellingen proef v4</title>
+<title>Fietshellingen proef v5</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#000}
@@ -123,7 +123,7 @@ const VERH=/^(asphalt|paved|concrete|concrete:.*|paving_stones|sett|cobblestone|
 // indeling (Ger, 8-12-2026): duidelijke scheiding fietspad / geschikt voor fiets (ook onverhard, gravel is prima: allroad-banden) / echt wandelpad; geen MTB-trails
 function soort(t){const hw=t.highway,b=t.bicycle,mtb=parseFloat(t['mtb:scale']);
   if(hw==='steps'||['very_horrible','horrible','impassable'].includes(t.smoothness))return 'X';            // trappen, onbegaanbaar: nooit
-  if((mtb>=1&&b!=='designated')||t['mtb:scale:imba']||(t.mtb==='designated'&&b!=='designated'&&hw!=='cycleway'))return 'X';   // MTB-trails: nooit
+  if((mtb>=1&&hw!=='cycleway')||t['mtb:scale:imba']||t['bicycle:designated:type']==='mtb'||(t.mtb==='designated'&&hw!=='cycleway'))return 'X';   // MTB-trails: nooit
   if(b==='no'||b==='dismount')return 'W';
   if(hw==='cycleway'||b==='designated')return 'F';
   if(b==='yes'||b==='permissive')return 'T';
@@ -259,7 +259,7 @@ function analyse(){wegLaag.clearLayers();topLaag.clearLayers();TOP=[];
   for(const w of zicht)if(w.brug)L.polyline(w.pts,{color:'#555',weight:6,opacity:.6,renderer:wegR,interactive:false}).addTo(wegLaag);
   for(const ket of ketens(zicht.filter(w=>!w.brug))){const rs=bemonster(ket.pts);if(rs.length<3)continue;
     for(const p of rs)p.h=hoogte(p.lat,p.lon);if(rs.some(p=>isNaN(p.h)))continue;
-    const sm=rs.map((p,i)=>{const a=rs.slice(Math.max(0,i-1),i+2);return a.reduce((s,q)=>s+q.h,0)/a.length;});   // licht afvlakken (30 m)
+    const sm=rs.map((p,i)=>{const a=rs.slice(Math.max(0,i-2),i+3);return a.reduce((s,q)=>s+q.h,0)/a.length;});   // afvlakken over 50 m (v5: stoepranden/drempels vallen weg)
     const g=sm.map((v,i)=>i?(v-sm[i-1])/Math.max(1,rs[i].d-rs[i-1].d):0);
     // helling kleuren per stukje (alleen vanaf 2%)
     let st=1;for(let i=2;i<=rs.length;i++){const k1=klas(g[st]),k2=i<rs.length?klas(g[i]):-9;
