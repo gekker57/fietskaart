@@ -33,7 +33,7 @@ const nu=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World
 const grijs=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:'&copy; Esri'});
 const oud=L.imageOverlay('kaart1750.webp?v=2',[[51.62332,3.86563],[52.43657,6.22953]],{opacity:1,attribution:'Kaart van den loop der rivieren, ca. 1750 (Universiteitsbibliotheek Utrecht, KAART VIII.B.b.23), plaatsbepaling benaderend'});
 const k1750=L.layerGroup([grijs,oud]);
-const riv=L.imageOverlay('rivieren1750.webp?v=7',oud.getBounds(),{opacity:1});
+const riv=L.imageOverlay('rivieren1750.webp?v=8',oud.getBounds(),{opacity:1});
 L.control.layers({'Kaart van nu':nu,'Kaart ca. 1750':k1750},{'Rivieren lichtblauw (kaart 1750)':riv},{collapsed:false,position:'topleft'}).addTo(map);
 const op=L.control({position:'bottomleft'});op.onAdd=()=>{const d=L.DomUtil.create('div','opac');d.innerHTML='Kaart 1750 <input id=opk type=range min=20 max=100 value=100>';L.DomEvent.disableClickPropagation(d);d.querySelector('#opk').oninput=e=>oud.setOpacity(e.target.value/100);return d};
 const opr=L.control({position:'bottomleft'});opr.onAdd=()=>{const d=L.DomUtil.create('div','opac');d.innerHTML='Blauwe rivieren <input id=opr type=range min=0 max=100 value='+Math.round(riv.options.opacity*100)+'>';L.DomEvent.disableClickPropagation(d);d.querySelector('#opr').oninput=e=>riv.setOpacity(e.target.value/100);return d};
