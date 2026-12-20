@@ -15,8 +15,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.
 @media (max-width:600px){#leg{top:auto;bottom:10px;right:10px;left:10px;max-width:none;max-height:40vh}}
 .leaflet-popup-content{font-size:14px;color:#000}
 .opac{background:#fff;color:#000;padding:4px 8px;border:1px solid #999;border-radius:6px;font-size:13px}.opac input{vertical-align:middle;width:110px}
+#legbtn{position:absolute;z-index:1001;top:10px;right:10px;background:#fff;color:#000;border:1px solid #999;border-radius:6px;padding:5px 10px;font:14px system-ui,sans-serif;cursor:pointer}
+#leg{top:46px}
+#leg.weg{display:none}
+@media (max-width:600px){#leg{top:auto}}
 </style></head><body>
 <div id="map"></div>
+<button id="legbtn" title="Menu tonen of verbergen">Menu verbergen</button>
 <div id="leg"><h1>Lavieren en verbasteringen</h1><div id="items"></div>
 <label><input type="checkbox" id="onlyNL"> alleen Nederland</label><div style="margin-top:4px"><span class="dot" style="display:inline-block;background:none;border:2px solid #000;vertical-align:middle"></span> leeg zwart bolletje = binnenland, niet aan bevaarbaar water</div>
 <small>1600&ndash;1760 (Nederland, Open Archieven) Belgi&euml; (Rijksarchief, vooral 19e eeuw) en Duitsland (FamilySearch, v&oacute;&oacute;r 1800). Gekleurd = aan bevaarbaar water met verbinding naar groot water (Rijn en takken, Maas, Schelde, Demer, Leie, IJ/Zuiderzee, ook via Vecht, Schie, Spaarne, Zenne, Spree, Schlei). Stippen per plaats rond het centrum gespreid. Bron: Lavieren stamreeks, tabblad Naamvarianten.</small></div>
@@ -44,4 +49,5 @@ D.vars.forEach(([n,c])=>{const k=D.recs.filter(r=>r.v==n).length;
  const l=document.createElement('label');l.innerHTML='<input type="checkbox" checked><span class="dot" style="background:'+c+'"></span>'+esc(n)+' ('+k+')';
  l.querySelector('input').onchange=e=>e.target.checked?map.addLayer(groups[n]):map.removeLayer(groups[n]);it.appendChild(l);});
 document.getElementById('onlyNL').onchange=e=>{all.forEach(m=>{if(m.r.land!='NL'){const g=groups[m.r.v];e.target.checked?g.removeLayer(m):g.addLayer(m)}})};
+document.getElementById('legbtn').onclick=e=>{const l=document.getElementById('leg');l.classList.toggle('weg');e.target.textContent=l.classList.contains('weg')?'Menu tonen':'Menu verbergen'};
 </script></body></html>
