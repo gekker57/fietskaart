@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kadaster 1832 IJzendoorn</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>html,body,#map{height:100%;margin:0}body{font-family:Arial,sans-serif}
+.lbl{background:none;border:none;box-shadow:none;font-weight:bold;font-size:16px;color:#000;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.leaflet-popup-content{font-size:14px;color:#000;line-height:1.35}
+#titel{position:absolute;top:10px;left:55px;z-index:1000;background:#fff;padding:6px 10px;border-radius:4px;font-weight:bold;box-shadow:0 1px 4px #0005}
+#waar{position:absolute;bottom:25px;left:10px;z-index:1000;background:#fff;border:1px solid #444;padding:8px 12px;font-size:15px;border-radius:4px}</style>
+</head><body>
+<div id="map"></div>
+<div id="titel">Kadaster 1832 &ndash; IJzendoorn (05177)</div>
+<button id="waar">Waar ben ik</button>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const GJ={"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[5.5153,51.9215],[5.5159,51.9215],[5.5198,51.9216],[5.5205,51.9216],[5.5238,51.9217],[5.5261,51.9216],[5.5284,51.9216],[5.534,51.9216],[5.535,51.9216],[5.5383,51.9216],[5.5427,51.9215],[5.5458,51.9215],[5.5462,51.9215],[5.5466,51.9215],[5.547,51.9215],[5.5474,51.9216],[5.5478,51.9216],[5.5482,51.9212],[5.5484,51.9208],[5.5486,51.9205],[5.5489,51.9202],[5.5491,51.9199],[5.5494,51.9196],[5.5499,51.9191],[5.5506,51.9183],[5.5512,51.9177],[5.5509,51.9176],[5.5505,51.9175],[5.5505,51.9172],[5.5496,51.9168],[5.5486,51.9162],[5.5477,51.9157],[5.5469,51.9148],[5.546,51.9146],[5.5449,51.9141],[5.5439,51.9137],[5.543,51.913],[5.5423,51.9125],[5.5416,51.9127],[5.54,51.913],[5.5392,51.9129],[5.533,51.913],[5.524,51.9125],[5.5234,51.9123],[5.5186,51.9122],[5.5137,51.9122],[5.5133,51.9143],[5.5153,51.9215]]]]},"properties":{"CODE":"MIN05177A01","SECTIE":"A","BLAD":"01","URL":"http://beeldbank.cultureelerfgoed.nl/rce-mediabank/detail/a7629c74-94d7-11e5-a741-4b679d78736e"}},{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[5.5137,51.9122],[5.5186,51.9122],[5.5234,51.9123],[5.524,51.9125],[5.533,51.913],[5.5392,51.9129],[5.54,51.913],[5.5416,51.9127],[5.5423,51.9125],[5.5426,51.9118],[5.5421,51.9113],[5.5423,51.9106],[5.5429,51.9102],[5.5426,51.9098],[5.5426,51.909],[5.5424,51.9085],[5.5418,51.9079],[5.5413,51.9076],[5.5404,51.9075],[5.5399,51.9074],[5.5399,51.9071],[5.5392,51.9069],[5.5386,51.9065],[5.5388,51.906],[5.5369,51.9055],[5.534,51.9054],[5.5326,51.9051],[5.5322,51.9051],[5.531,51.9049],[5.5278,51.9047],[5.5264,51.9045],[5.5255,51.9039],[5.525,51.9037],[5.5244,51.9036],[5.5234,51.9037],[5.5216,51.9027],[5.5211,51.902],[5.5202,51.9014],[5.5171,51.9012],[5.5146,51.9074],[5.5137,51.9122]]]]},"properties":{"CODE":"MIN05177B01","SECTIE":"B","BLAD":"01","URL":"http://beeldbank.cultureelerfgoed.nl/rce-mediabank/detail/a7629d5a-94d7-11e5-a742-8f91b543f488"}},{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[5.5131,51.9007],[5.514,51.901],[5.5148,51.9009],[5.5171,51.9012],[5.5202,51.9014],[5.5211,51.902],[5.5216,51.9027],[5.5234,51.9037],[5.5244,51.9036],[5.525,51.9037],[5.5255,51.9039],[5.5264,51.9045],[5.5278,51.9047],[5.531,51.9049],[5.5322,51.9051],[5.5322,51.9041],[5.5326,51.9037],[5.532,51.9019],[5.5323,51.8977],[5.5326,51.8976],[5.5334,51.8974],[5.5334,51.8966],[5.5329,51.8964],[5.533,51.8961],[5.5346,51.8946],[5.533,51.8941],[5.5293,51.893],[5.5266,51.8919],[5.5242,51.8929],[5.5223,51.8938],[5.5221,51.8939],[5.5225,51.8948],[5.5201,51.8952],[5.5196,51.8957],[5.5182,51.8956],[5.5177,51.8956],[5.517,51.8958],[5.5164,51.8963],[5.516,51.8968],[5.5158,51.8977],[5.516,51.8985],[5.5141,51.8996],[5.5131,51.9007]]]]},"properties":{"CODE":"MIN05177C01","SECTIE":"C","BLAD":"01","URL":"http://beeldbank.cultureelerfgoed.nl/rce-mediabank/detail/a7629eae-94d7-11e5-a743-274090f97a3b"}},{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[5.5322,51.9051],[5.5326,51.9051],[5.534,51.9054],[5.5369,51.9055],[5.5388,51.906],[5.5399,51.9065],[5.5414,51.9057],[5.5453,51.9058],[5.5467,51.9061],[5.548,51.9061],[5.5494,51.9056],[5.5506,51.905],[5.5524,51.9047],[5.5537,51.905],[5.5536,51.9031],[5.5534,51.9008],[5.5486,51.8995],[5.5449,51.8986],[5.5414,51.8972],[5.5391,51.896],[5.5359,51.895],[5.5346,51.8946],[5.533,51.8961],[5.5329,51.8964],[5.5334,51.8966],[5.5334,51.8974],[5.5326,51.8976],[5.5323,51.8977],[5.532,51.9019],[5.5326,51.9037],[5.5322,51.9041],[5.5322,51.9051]]]]},"properties":{"CODE":"MIN05177C02","SECTIE":"C","BLAD":"02","URL":"http://beeldbank.cultureelerfgoed.nl/rce-mediabank/detail/a762a30e-94d7-11e5-a745-53896dafd1c8"}}]};
+const INFO={
+ "A":{naam:"Sectie A &ndash; het Veld",kleur:"#2e7d32",tekst:"Noordelijk deel. OAT-blad A002: vooral Aris van IJzendoorn, landbouwer (perc. 35&ndash;47)."},
+ "B":{naam:"Sectie B &ndash; het Dorp",kleur:"#c62828",tekst:"Dorpskern. OAT 1832:<br>&bull; 218 huis &amp; erf, 219 tuin: wed. Gerrit Pansier, rentenierster<br>&bull; 221 kerkhof, 222 kerk<br>&bull; 228&ndash;230 en 246&ndash;247 pastorie<br>&bull; 235 kosterij<br>&bull; diaconie: 169&ndash;171, 192, 198&ndash;201<br>Kantlijn: veldnaam lijkt &lsquo;Mussenkamp&rsquo; (onzeker).<br>Vgl. A94 (1723): oost de vicary, west/noord Gerrit Pansier, zuid de bandijk."},
+ "C":{naam:"Sectie C &ndash; de Waarden",kleur:"#1565c0",tekst:"Langs de Waal, buitendijks. OAT nog niet gelezen."}
+};
+const OAT={"A":"oat05177A%2A","B":"oat05177B%2A","C":"oat05177C%2A"};
+const map=L.map('map').setView([51.906,5.532],14);
+const topo=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}).addTo(map);
+const lucht=L.tileLayer('https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19,attribution:'PDOK luchtfoto'});
+const buren=L.tileLayer.wms('https://services.rce.geovoorziening.nl/misc/wms',{layers:'Minuutplanbegrenzingen',format:'image/png',transparent:true,attribution:'RCE minuutplanbegrenzingen'});
+const ijz=L.geoJSON(GJ,{style:f=>({color:INFO[f.properties.SECTIE].kleur,weight:3,fillOpacity:0.12}),
+ onEachFeature:(f,l)=>{const p=f.properties,i=INFO[p.SECTIE];
+  const url=p.URL.replace('http://','https://');
+  l.bindPopup('<b>'+i.naam+'</b><br>Blad '+p.BLAD+' ('+p.CODE+')<br><br>'+i.tekst+
+   '<br><br><a href="'+url+'" target="_blank">Minuutplan (scan)</a><br>'+
+   '<a href="https://beeldbank.cultureelerfgoed.nl/rce-mediabank/?q='+OAT[p.SECTIE]+'&mode=gallery&view=horizontal&sort=order_s_objectnummer%20asc" target="_blank">OAT sectie '+p.SECTIE+' (eigenaren)</a>');
+  l.bindTooltip(p.SECTIE+(p.SECTIE=='C'?p.BLAD.slice(-1):''),{permanent:true,direction:'center',className:'lbl'});
+ }}).addTo(map);
+map.fitBounds(ijz.getBounds());
+L.control.layers({'Topografisch':topo,'Luchtfoto':lucht},{'Secties IJzendoorn':ijz,'Secties buurgemeenten (RCE)':buren},{collapsed:false}).addTo(map);
+let me;
+document.getElementById('waar').onclick=()=>map.locate({setView:true,maxZoom:16});
+map.on('locationfound',e=>{if(me)map.removeLayer(me);me=L.circleMarker(e.latlng,{radius:8,color:'#000',fillColor:'#ff0',fillOpacity:1}).addTo(map)});
+map.on('locationerror',()=>alert('Locatie niet beschikbaar'));
+</script></body></html>
